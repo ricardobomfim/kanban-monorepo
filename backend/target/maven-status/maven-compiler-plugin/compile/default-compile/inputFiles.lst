@@ -1,0 +1,13 @@
+C:\Users\ricardo\.gemini\antigravity\scratch\kanban-monorepo\backend\src\main\java\com\kanban\backend\config\OpenApiConfig.java
+C:\Users\ricardo\.gemini\antigravity\scratch\kanban-monorepo\backend\src\main\java\com\kanban\backend\controller\TarefaController.java
+C:\Users\ricardo\.gemini\antigravity\scratch\kanban-monorepo\backend\src\main\java\com\kanban\backend\dto\ApiErrorResponse.java
+C:\Users\ricardo\.gemini\antigravity\scratch\kanban-monorepo\backend\src\main\java\com\kanban\backend\dto\TarefaRequest.java
+C:\Users\ricardo\.gemini\antigravity\scratch\kanban-monorepo\backend\src\main\java\com\kanban\backend\dto\TarefaResponse.java
+C:\Users\ricardo\.gemini\antigravity\scratch\kanban-monorepo\backend\src\main\java\com\kanban\backend\exception\GlobalExceptionHandler.java
+C:\Users\ricardo\.gemini\antigravity\scratch\kanban-monorepo\backend\src\main\java\com\kanban\backend\exception\TarefaNotFoundException.java
+C:\Users\ricardo\.gemini\antigravity\scratch\kanban-monorepo\backend\src\main\java\com\kanban\backend\KanbanBackendApplication.java
+C:\Users\ricardo\.gemini\antigravity\scratch\kanban-monorepo\backend\src\main\java\com\kanban\backend\model\PrioridadeTarefa.java
+C:\Users\ricardo\.gemini\antigravity\scratch\kanban-monorepo\backend\src\main\java\com\kanban\backend\model\StatusTarefa.java
+C:\Users\ricardo\.gemini\antigravity\scratch\kanban-monorepo\backend\src\main\java\com\kanban\backend\model\Tarefa.java
+C:\Users\ricardo\.gemini\antigravity\scratch\kanban-monorepo\backend\src\main\java\com\kanban\backend\repository\TarefaRepository.java
+C:\Users\ricardo\.gemini\antigravity\scratch\kanban-monorepo\backend\src\main\java\com\kanban\backend\service\TarefaService.java
