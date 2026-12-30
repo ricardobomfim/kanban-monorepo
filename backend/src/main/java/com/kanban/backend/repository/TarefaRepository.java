@@ -4,20 +4,27 @@ import com.kanban.backend.model.PrioridadeTarefa;
 import com.kanban.backend.model.StatusTarefa;
 import com.kanban.backend.model.Tarefa;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
 @Repository
 public interface TarefaRepository extends JpaRepository<Tarefa, Long> {
 
-    List<Tarefa> findAllByOrderByDataCriacaoDesc();
+    List<Tarefa> findByUsuarioIdOrderByDataCriacaoDesc(Long usuarioId);
 
-    List<Tarefa> findByStatusOrderByDataCriacaoDesc(StatusTarefa status);
+    List<Tarefa> findByUsuarioIdAndStatusOrderByDataCriacaoDesc(Long usuarioId, StatusTarefa status);
 
-    List<Tarefa> findByPrioridadeOrderByDataCriacaoDesc(PrioridadeTarefa prioridade);
+    List<Tarefa> findByUsuarioIdAndPrioridadeOrderByDataCriacaoDesc(
+            Long usuarioId,
+            PrioridadeTarefa prioridade
+    );
 
-    List<Tarefa> findByStatusAndPrioridadeOrderByDataCriacaoDesc(
+    List<Tarefa> findByUsuarioIdAndStatusAndPrioridadeOrderByDataCriacaoDesc(
+            Long usuarioId,
             StatusTarefa status,
             PrioridadeTarefa prioridade
     );
+
+    Optional<Tarefa> findByIdAndUsuarioId(Long id, Long usuarioId);
 }

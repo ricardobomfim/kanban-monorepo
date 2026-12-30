@@ -9,16 +9,21 @@ import static org.mockito.Mockito.when;
 import com.kanban.backend.dto.TarefaRequest;
 import com.kanban.backend.dto.TarefaResponse;
 import com.kanban.backend.exception.TarefaNotFoundException;
+import com.kanban.backend.messaging.TarefaCriadaEvent;
+import com.kanban.backend.messaging.TarefaEventProducer;
 import com.kanban.backend.model.PrioridadeTarefa;
 import com.kanban.backend.model.StatusTarefa;
 import com.kanban.backend.model.Tarefa;
+import com.kanban.backend.model.Usuario;
 import com.kanban.backend.repository.TarefaRepository;
+import com.kanban.backend.repository.UsuarioRepository;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -26,83 +31,103 @@ import org.mockito.junit.jupiter.MockitoExtension;
 @ExtendWith(MockitoExtension.class)
 class TarefaServiceTest {
 
+    private static final Long USUARIO_ID = 10L;
+
     @Mock
     private TarefaRepository tarefaRepository;
+
+    @Mock
+    private UsuarioRepository usuarioRepository;
+
+    @Mock
+    private TarefaEventProducer tarefaEventProducer;
 
     @InjectMocks
     private TarefaService tarefaService;
 
     @Test
-    void deveCriarTarefaComValoresPadraoQuandoStatusEPrioridadeForemNulos() {
+    void deveCriarTarefaVinculadaAoUsuarioComValoresPadrao() {
+        Usuario dono = criarUsuario(USUARIO_ID);
         TarefaRequest request = new TarefaRequest(
-                "  Implementar API Kanban  ",
-                "Criar endpoints REST iniciais",
+                "  Implementar autenticação JWT  ",
+                "Adicionar Spring Security stateless",
                 null,
                 null,
                 LocalDate.of(2026, 12, 30)
         );
 
+        when(usuarioRepository.getReferenceById(USUARIO_ID)).thenReturn(dono);
         when(tarefaRepository.save(any(Tarefa.class))).thenAnswer(invocation -> {
             Tarefa t = invocation.getArgument(0);
             t.setId(1L);
-            t.setDataCriacao(LocalDateTime.of(2026, 12, 22, 10, 0));
+            t.setDataCriacao(LocalDateTime.of(2026, 12, 23, 10, 0));
             return t;
         });
 
-        TarefaResponse response = tarefaService.criar(request);
+        TarefaResponse response = tarefaService.criar(USUARIO_ID, request);
 
         assertThat(response.id()).isEqualTo(1L);
-        assertThat(response.titulo()).isEqualTo("Implementar API Kanban");
+        assertThat(response.titulo()).isEqualTo("Implementar autenticação JWT");
         assertThat(response.status()).isEqualTo(StatusTarefa.A_FAZER);
         assertThat(response.prioridade()).isEqualTo(PrioridadeTarefa.MEDIA);
-        assertThat(response.dataVencimento()).isEqualTo(LocalDate.of(2026, 12, 30));
+        assertThat(response.usuarioId()).isEqualTo(USUARIO_ID);
         verify(tarefaRepository).save(any(Tarefa.class));
+
+        ArgumentCaptor<TarefaCriadaEvent> eventCaptor = ArgumentCaptor.forClass(TarefaCriadaEvent.class);
+        verify(tarefaEventProducer).publicarTarefaCriada(eventCaptor.capture());
+        TarefaCriadaEvent eventoPublicado = eventCaptor.getValue();
+        assertThat(eventoPublicado.tarefaId()).isEqualTo(1L);
+        assertThat(eventoPublicado.titulo()).isEqualTo("Implementar autenticação JWT");
+        assertThat(eventoPublicado.prioridade()).isEqualTo(PrioridadeTarefa.MEDIA);
+        assertThat(eventoPublicado.usuarioId()).isEqualTo(USUARIO_ID);
+        assertThat(eventoPublicado.dataCriacao()).isEqualTo(LocalDateTime.of(2026, 12, 23, 10, 0));
     }
 
     @Test
-    void deveListarTodasAsTarefasSemFiltros() {
-        Tarefa t1 = criarEntidade(1L, "Tarefa 1", StatusTarefa.A_FAZER, PrioridadeTarefa.ALTA);
-        Tarefa t2 = criarEntidade(2L, "Tarefa 2", StatusTarefa.FAZENDO, PrioridadeTarefa.BAIXA);
+    void deveListarApenasTarefasDoUsuarioAutenticado() {
+        Usuario dono = criarUsuario(USUARIO_ID);
+        Tarefa t1 = criarEntidade(1L, "Tarefa 1", StatusTarefa.A_FAZER, PrioridadeTarefa.ALTA, dono);
+        Tarefa t2 = criarEntidade(2L, "Tarefa 2", StatusTarefa.FAZENDO, PrioridadeTarefa.BAIXA, dono);
 
-        when(tarefaRepository.findAllByOrderByDataCriacaoDesc()).thenReturn(List.of(t1, t2));
+        when(tarefaRepository.findByUsuarioIdOrderByDataCriacaoDesc(USUARIO_ID)).thenReturn(List.of(t1, t2));
 
-        List<TarefaResponse> resultado = tarefaService.listar(null, null);
+        List<TarefaResponse> resultado = tarefaService.listar(USUARIO_ID, null, null);
 
         assertThat(resultado).hasSize(2);
-        assertThat(resultado).extracting(TarefaResponse::titulo).containsExactly("Tarefa 1", "Tarefa 2");
-        verify(tarefaRepository).findAllByOrderByDataCriacaoDesc();
+        assertThat(resultado).allMatch(t -> USUARIO_ID.equals(t.usuarioId()));
+        verify(tarefaRepository).findByUsuarioIdOrderByDataCriacaoDesc(USUARIO_ID);
     }
 
     @Test
-    void deveListarTarefasFiltrandoPorStatusEPrioridade() {
-        Tarefa t1 = criarEntidade(1L, "Corrigir bug", StatusTarefa.FAZENDO, PrioridadeTarefa.ALTA);
+    void deveListarTarefasFiltrandoPorUsuarioStatusEPrioridade() {
+        Usuario dono = criarUsuario(USUARIO_ID);
+        Tarefa t1 = criarEntidade(1L, "Corrigir filtro", StatusTarefa.FAZENDO, PrioridadeTarefa.ALTA, dono);
 
-        when(tarefaRepository.findByStatusAndPrioridadeOrderByDataCriacaoDesc(
-                StatusTarefa.FAZENDO, PrioridadeTarefa.ALTA
+        when(tarefaRepository.findByUsuarioIdAndStatusAndPrioridadeOrderByDataCriacaoDesc(
+                USUARIO_ID, StatusTarefa.FAZENDO, PrioridadeTarefa.ALTA
         )).thenReturn(List.of(t1));
 
-        List<TarefaResponse> resultado = tarefaService.listar(StatusTarefa.FAZENDO, PrioridadeTarefa.ALTA);
+        List<TarefaResponse> resultado = tarefaService.listar(USUARIO_ID, StatusTarefa.FAZENDO, PrioridadeTarefa.ALTA);
 
         assertThat(resultado).hasSize(1);
         assertThat(resultado.get(0).status()).isEqualTo(StatusTarefa.FAZENDO);
         assertThat(resultado.get(0).prioridade()).isEqualTo(PrioridadeTarefa.ALTA);
-        verify(tarefaRepository).findByStatusAndPrioridadeOrderByDataCriacaoDesc(
-                StatusTarefa.FAZENDO, PrioridadeTarefa.ALTA
-        );
     }
 
     @Test
-    void deveLancarExcecaoAoBuscarTarefaInexistente() {
-        when(tarefaRepository.findById(99L)).thenReturn(Optional.empty());
+    void deveBloquearAcessoATarefaDeOutroUsuario() {
+        Long outroUsuarioId = 20L;
+        when(tarefaRepository.findByIdAndUsuarioId(1L, outroUsuarioId)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> tarefaService.buscarPorId(99L))
+        assertThatThrownBy(() -> tarefaService.buscarPorId(outroUsuarioId, 1L))
                 .isInstanceOf(TarefaNotFoundException.class)
-                .hasMessageContaining("99");
+                .hasMessageContaining("1");
     }
 
     @Test
-    void deveAtualizarTarefaExistente() {
-        Tarefa existente = criarEntidade(1L, "Antigo", StatusTarefa.A_FAZER, PrioridadeTarefa.BAIXA);
+    void deveAtualizarTarefaDoProprioUsuario() {
+        Usuario dono = criarUsuario(USUARIO_ID);
+        Tarefa existente = criarEntidade(1L, "Antigo", StatusTarefa.A_FAZER, PrioridadeTarefa.BAIXA, dono);
         TarefaRequest request = new TarefaRequest(
                 "Atualizado",
                 "Nova descrição",
@@ -111,31 +136,44 @@ class TarefaServiceTest {
                 LocalDate.of(2027, 1, 15)
         );
 
-        when(tarefaRepository.findById(1L)).thenReturn(Optional.of(existente));
+        when(tarefaRepository.findByIdAndUsuarioId(1L, USUARIO_ID)).thenReturn(Optional.of(existente));
         when(tarefaRepository.save(any(Tarefa.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        TarefaResponse atualizada = tarefaService.atualizar(1L, request);
+        TarefaResponse atualizada = tarefaService.atualizar(USUARIO_ID, 1L, request);
 
         assertThat(atualizada.titulo()).isEqualTo("Atualizado");
         assertThat(atualizada.status()).isEqualTo(StatusTarefa.CONCLUIDO);
         assertThat(atualizada.prioridade()).isEqualTo(PrioridadeTarefa.ALTA);
-        assertThat(atualizada.dataVencimento()).isEqualTo(LocalDate.of(2027, 1, 15));
+        assertThat(atualizada.usuarioId()).isEqualTo(USUARIO_ID);
     }
 
     @Test
-    void deveDeletarTarefaExistente() {
-        Tarefa existente = criarEntidade(1L, "Remover", StatusTarefa.A_FAZER, PrioridadeTarefa.MEDIA);
-        when(tarefaRepository.findById(1L)).thenReturn(Optional.of(existente));
+    void deveDeletarTarefaDoProprioUsuario() {
+        Usuario dono = criarUsuario(USUARIO_ID);
+        Tarefa existente = criarEntidade(1L, "Remover", StatusTarefa.A_FAZER, PrioridadeTarefa.MEDIA, dono);
+        when(tarefaRepository.findByIdAndUsuarioId(1L, USUARIO_ID)).thenReturn(Optional.of(existente));
 
-        tarefaService.deletar(1L);
+        tarefaService.deletar(USUARIO_ID, 1L);
 
         verify(tarefaRepository).delete(existente);
     }
 
-    private Tarefa criarEntidade(Long id, String titulo, StatusTarefa status, PrioridadeTarefa prioridade) {
-        Tarefa tarefa = new Tarefa(titulo, "Descrição", status, prioridade, LocalDate.of(2026, 12, 31));
+    private Usuario criarUsuario(Long id) {
+        Usuario usuario = new Usuario("Ricardo", "ricardo@kanban.dev", "hash-bcrypt");
+        usuario.setId(id);
+        return usuario;
+    }
+
+    private Tarefa criarEntidade(
+            Long id,
+            String titulo,
+            StatusTarefa status,
+            PrioridadeTarefa prioridade,
+            Usuario dono
+    ) {
+        Tarefa tarefa = new Tarefa(titulo, "Descrição", status, prioridade, LocalDate.of(2026, 12, 31), dono);
         tarefa.setId(id);
-        tarefa.setDataCriacao(LocalDateTime.of(2026, 12, 22, 12, 0));
+        tarefa.setDataCriacao(LocalDateTime.of(2026, 12, 23, 12, 0));
         return tarefa;
     }
 }

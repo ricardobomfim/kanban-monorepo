@@ -17,6 +17,19 @@ spring:
     properties:
       hibernate:
         format_sql: true
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+    consumer:
+      group-id: kanban-notificacao-group
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
+      properties:
+        spring.json.trusted.packages: com.kanban.backend.messaging
+        spring.json.value.default.type: com.kanban.backend.messaging.TarefaCriadaEvent
 
 springdoc:
   api-docs:
@@ -24,3 +37,13 @@ springdoc:
   swagger-ui:
     path: /swagger-ui.html
     operationsSorter: method
+
+security:
+  jwt:
+    secret: ${JWT_SECRET:a2FuYmFuLXNlY3JldC1rZXktZGV2LW9ubHktMjU2LWJpdHMtbWluaW11bS1sZW5ndGg=}
+    expiration-ms: ${JWT_EXPIRATION_MS:86400000}
+
+app:
+  kafka:
+    topics:
+      tarefas-criadas: tarefas.criadas

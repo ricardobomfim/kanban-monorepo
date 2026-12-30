@@ -15,7 +15,8 @@ public record TarefaResponse(
         StatusTarefa status,
         PrioridadeTarefa prioridade,
         LocalDateTime dataCriacao,
-        LocalDate dataVencimento
+        LocalDate dataVencimento,
+        Long usuarioId
 ) {
     public static TarefaResponse fromEntity(Tarefa tarefa) {
         return new TarefaResponse(
@@ -25,7 +26,8 @@ public record TarefaResponse(
                 tarefa.getStatus(),
                 tarefa.getPrioridade(),
                 tarefa.getDataCriacao(),
-                tarefa.getDataVencimento()
+                tarefa.getDataVencimento(),
+                tarefa.getUsuarioId()
         );
     }
 }
