@@ -1,5 +1,0 @@
-com\kanban\backend\controller\SecurityIntegrationTest.class
-com\kanban\backend\service\AuthServiceTest.class
-com\kanban\backend\service\TarefaServiceTest.class
-com\kanban\backend\security\JwtServiceTest.class
-com\kanban\backend\messaging\TarefaEventProducerTest.class
